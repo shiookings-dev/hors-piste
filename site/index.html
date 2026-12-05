@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hors-Piste · OTP atypiques Master+</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Hors<span>-</span>Piste</h1>
+    <p>Les OTP Master+ qui jouent leur champion là où personne ne l'attend.</p>
+  </div>
+  <div class="meta" id="meta"></div>
+</header>
+
+<section class="filters" aria-label="Filtres">
+  <input id="q" type="search" placeholder="Pseudo ou champion…" autocomplete="off">
+  <div class="seg" id="mode" role="radiogroup" aria-label="Type">
+    <button data-v="any" class="on">Tout l'atypique</button>
+    <button data-v="role">Hors poste</button>
+    <button data-v="build">Build atypique</button>
+    <button data-v="all">Tous les OTP</button>
+  </div>
+  <div class="chips" id="regions"></div>
+  <select id="tier" aria-label="Palier">
+    <option value="">Tous paliers</option>
+    <option value="CHALLENGER">Challenger</option>
+    <option value="GRANDMASTER">Grandmaster</option>
+    <option value="MASTER">Master</option>
+  </select>
+  <select id="role" aria-label="Poste joué">
+    <option value="">Tous postes</option>
+    <option value="TOP">Top</option>
+    <option value="JUNGLE">Jungle</option>
+    <option value="MIDDLE">Mid</option>
+    <option value="BOTTOM">ADC</option>
+    <option value="UTILITY">Support</option>
+  </select>
+  <select id="sort" aria-label="Tri">
+    <option value="score">Plus originaux</option>
+    <option value="lp">Meilleur classement</option>
+    <option value="wr">Meilleur winrate</option>
+    <option value="otp">Plus « one-trick »</option>
+    <option value="recent">Joué récemment</option>
+  </select>
+  <label class="fav-toggle"><input type="checkbox" id="favOnly"> ★ Favoris</label>
+</section>
+
+<main>
+  <div class="count" id="count"></div>
+  <ol class="list" id="list"></ol>
+</main>
+
+<footer>
+  Hors-Piste n'est pas approuvé par Riot Games et ne reflète pas les opinions de Riot Games ni de quiconque
+  officiellement impliqué dans la production ou la gestion de League of Legends. League of Legends et Riot Games
+  sont des marques déposées de Riot Games, Inc.
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
