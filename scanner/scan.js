@@ -104,7 +104,7 @@ async function main() {
       while (i < todo.length && !timeUp) {
         const e = todo[i++];
         try { await scanPlayer(regionKey, e); done++; }
-        catch (err) { if (err instanceof TimeUp) { timeUp = true; return; } throw err; }
+        catch (err) { if (err instanceof TimeUp || timeUp) { timeUp = true; return; } throw err; }
         if (done % 100 === 0) console.log(`[${region.label}] ${done}/${todo.length}`);
       }
     };
@@ -112,9 +112,11 @@ async function main() {
     console.log(`[${region.label}] terminé : ${done} joueurs vérifiés${timeUp ? ' (temps écoulé, reprise au prochain passage)' : ''}.`);
   }
 
+  let fatal = null;
   try {
     await Promise.all(cfg.regions.map(r => scanRegion(r).catch(err => {
       if (err instanceof TimeUp) { timeUp = true; return; }
+      if (err instanceof FatalApiError) { fatal = err; timeUp = true; return; }
       throw err;
     })));
   } finally {
@@ -167,6 +169,7 @@ async function main() {
   const mins = ((Date.now() - started) / 60000).toFixed(1);
   console.log(`OK : ${out.length} OTP trouvés (${out.filter(p => p.roleAtypical).length} hors poste, ` +
     `${out.filter(p => p.buildAtypical).length} build atypique) — ${riot.requests} requêtes, ${mins} min.`);
+  if (fatal) throw fatal; // résultats déjà enregistrés, mais on signale l'erreur
 }
 
 main().catch(err => {
