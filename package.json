@@ -1,0 +1,10 @@
+{
+  "name": "hors-piste",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "scan": "node scanner/scan.js",
+    "test": "node test/run-mock.js"
+  },
+  "engines": { "node": ">=20" }
+}
