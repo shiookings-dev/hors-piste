@@ -1,0 +1,5 @@
+node_modules/
+state/
+test/.state/
+test/players.demo.json
+*.tmp
