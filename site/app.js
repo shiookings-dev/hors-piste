@@ -15,6 +15,10 @@ const store = {
 const state = { q: '', mode: 'any', regions: new Set(), tier: '', role: '', sort: 'score', favOnly: false };
 let favs = new Set(store.get('hp-favs', []));
 let DATA = null;
+const open = new Set();
+const SHARDS = { 5008: 'Force adaptative', 5005: "Vitesse d'attaque", 5007: 'Accélération de compétence',
+  5002: 'Armure', 5003: 'Résistance magique', 5001: 'PV (selon niveau)', 5010: 'Vitesse de déplacement',
+  5011: 'PV', 5013: 'Ténacité et résistance aux ralentissements' };
 
 async function load() {
   if (window.__DATA__) return window.__DATA__;
@@ -118,9 +122,75 @@ function row(p) {
     <div class="nums"><b>${pct(p.otpShare)}</b> sur ${esc(cname)}<br>
       ${p.champGames} parties · <b>${wr} %</b> WR</div>
     <div class="build">${key_}${items}${p.buildAtypical ? '<span class="tag-build">build atypique</span>' : ''}</div>
-    <div class="links">${links(p)}
+    <div class="links"><button class="more" data-open="${esc(key(p))}" aria-expanded="${open.has(key(p))}">Détails ${open.has(key(p)) ? '▴' : '▾'}</button>${links(p)}
       <button class="star ${fav ? 'on' : ''}" data-fav="${esc(key(p))}" title="Favori" aria-pressed="${fav}">★</button></div>
+    ${open.has(key(p)) ? details(p, cname) : ''}
   </li>`;
+}
+
+const img = (src, alt, cls = '') => `<img class="${cls}" src="${src}" alt="${esc(alt)}" title="${esc(alt)}" loading="lazy">`;
+const runeImg = id => { const r = DATA.runes?.[id]; return r ? img(`${DD}/img/${r.icon}`, r.name, 'rune') : ''; };
+const champImg = (id, cls = 'mini') => id ? img(`${DD}/${DATA.version}/img/champion/${id}.png`, DATA.champions[id] || id, cls) : '';
+const fmtDate = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+const fmtDur = d => `${Math.floor(d / 60)}:${String(d % 60).padStart(2, '0')}`;
+
+function skillRow(seq) {
+  return `<div class="skills">${[...seq].map((c, i) =>
+    `<span class="sk sk-${c}" title="Niveau ${i + 1}">${c}</span>`).join('')}</div>`;
+}
+
+function details(p, cname) {
+  const d = p.details;
+  if (!d) return '<div class="det"><p class="muted">Détails disponibles au prochain scan.</p></div>';
+  const r = DATA.regions[p.region];
+  const parts = [];
+
+  if (d.runes) {
+    const [, , ...rest] = d.runes.ids;
+    const prim = rest.slice(0, 4), sec = rest.slice(4, 6), shards = rest.slice(6, 9);
+    parts.push(`<section><h4>Runes <small>${Math.round(d.runes.share * 100)} % de ses parties</small></h4>
+      <div class="runes"><span class="tree">${runeImg(d.runes.ids[0])}</span>${prim.map((id, i) => runeImg(id).replace('class="rune"', i ? 'class="rune"' : 'class="rune key"')).join('')}</div>
+      <div class="runes"><span class="tree">${runeImg(d.runes.ids[1])}</span>${sec.map(runeImg).join('')}</div>
+      <div class="shards">${shards.map(id => `<span>${esc(SHARDS[id] || id)}</span>`).join('')}</div></section>`);
+  }
+  if (d.spells) {
+    parts.push(`<section><h4>Sorts d'invocateur <small>${Math.round(d.spells.share * 100)} %</small></h4>
+      <div class="spells">${d.spells.ids.map(id => {
+        const s = DATA.spells?.[id];
+        return s ? `<span>${img(`${DD}/${DATA.version}/img/spell/${s.image}`, s.name, 'spell')}<small>${esc(s.name)}</small></span>` : '';
+      }).join('')}</div></section>`);
+  }
+  if (d.ban) {
+    const bid = DATA.champByKey?.[d.ban.id];
+    parts.push(`<section><h4>Ban favori</h4><div class="ban">${champImg(bid, 'banimg')}
+      <span><b>${esc(DATA.champions[bid] || '?')}</b><small>${d.ban.n} parties sur ${d.ban.of}</small></span></div></section>`);
+  }
+  if (d.skill) {
+    parts.push(`<section class="wide"><h4>Montée des sorts <small>sur ${d.skill.sample} partie${d.skill.sample > 1 ? 's' : ''}</small></h4>
+      <p class="order">Maximise <b>${esc(d.skill.order.replace(/>/g, ' › '))}</b></p>${skillRow(d.skill.sequence)}</section>`);
+  }
+
+  const vodQ = encodeURIComponent(`${p.name} ${cname}`);
+  const games = (d.games || []).map(g => {
+    const gid = String(g.id).split('_')[1];
+    const vs = DATA.champByKey?.[g.vs];
+    return `<tr class="${g.win ? 'w' : 'l'}">
+      <td>${fmtDate(g.t)}</td><td class="res">${g.win ? 'Victoire' : 'Défaite'}</td>
+      <td>${vs ? `vs ${champImg(vs)}` : '—'}</td>
+      <td class="num">${g.kda ? g.kda.join(' / ') : '—'}</td><td class="num">${g.d ? fmtDur(g.d) : ''}</td>
+      <td class="gi">${g.items.map(i => img(`${DD}/${DATA.version}/img/item/${i}.png`, DATA.items[i] || i, 'gitem')).join('')}</td>
+      <td><a href="https://www.leagueofgraphs.com/match/${r.opgg}/${gid}" target="_blank" rel="noopener">Détail de la partie</a></td>
+    </tr>`;
+  }).join('');
+
+  return `<div class="det">
+    <div class="det-grid">${parts.join('')}</div>
+    ${games ? `<h4>Dernières parties sur ${esc(cname)}</h4><div class="scroll"><table class="games">${games}</table></div>` : ''}
+    <p class="vod">Revoir ses parties :
+      <a href="https://www.youtube.com/results?search_query=${vodQ}" target="_blank" rel="noopener">chercher sur YouTube</a>
+      <a href="https://www.twitch.tv/search?term=${encodeURIComponent(p.name)}" target="_blank" rel="noopener">chercher sur Twitch</a>
+      <span class="muted">Riot ne fournit pas les vidéos des parties : ces liens cherchent si le joueur stream ou publie ses games.</span></p>
+  </div>`;
 }
 
 function render() {
@@ -151,6 +221,8 @@ function bind() {
   }
   $('#favOnly').addEventListener('change', e => { state.favOnly = e.target.checked; render(); });
   $('#list').addEventListener('click', e => {
+    const o = e.target.closest('[data-open]');
+    if (o) { const k = o.dataset.open; open.has(k) ? open.delete(k) : open.add(k); render(); return; }
     const b = e.target.closest('[data-fav]'); if (!b) return;
     const k = b.dataset.fav;
     favs.has(k) ? favs.delete(k) : favs.add(k);

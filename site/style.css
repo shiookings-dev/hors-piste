@@ -125,3 +125,41 @@ footer { color: #5d6474; font-size: 11.5px; padding: 20px clamp(16px, 4vw, 48px)
   .row { grid-template-columns: 56px 1fr; }
   .row > .pick, .row > .nums, .row > .build, .row > .links { grid-column: 2; }
 }
+
+/* --- Fiche détaillée --- */
+.more { font: inherit; font-size: 12.5px; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); padding: 5px 9px; border-radius: 6px; cursor: pointer; }
+.more[aria-expanded="true"] { border-color: var(--accent); color: var(--accent); }
+.det { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 14px; margin-top: 2px; }
+.det h4 { margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+.det h4 small, .muted { color: var(--muted); font-weight: 400; font-size: 12px; }
+.det-grid { display: grid; gap: 18px 28px; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin-bottom: 16px; }
+.det-grid .wide { grid-column: 1 / -1; }
+.runes { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+.runes .tree img { width: 22px; height: 22px; opacity: .8; margin-right: 4px; }
+img.rune { width: 30px; height: 30px; border-radius: 50%; background: #000; }
+img.rune.key { width: 40px; height: 40px; }
+.shards { display: flex; flex-wrap: wrap; gap: 4px; }
+.shards span { font-size: 11.5px; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 1px 7px; }
+.spells { display: flex; gap: 14px; }
+.spells span { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11.5px; color: var(--muted); }
+img.spell { width: 36px; height: 36px; border-radius: 6px; }
+.ban { display: flex; gap: 10px; align-items: center; }
+.ban span { display: flex; flex-direction: column; }
+img.banimg { width: 40px; height: 40px; border-radius: 6px; filter: grayscale(.4); border: 2px solid var(--gm); }
+.order { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+.order b { color: var(--text); font-family: 'JetBrains Mono', monospace; }
+.skills { display: grid; grid-template-columns: repeat(18, minmax(0, 28px)); gap: 3px; }
+.sk { font: 600 12px/26px 'JetBrains Mono', monospace; text-align: center; border-radius: 4px; background: var(--panel-2); color: var(--muted); }
+.sk-Q { background: #2d4a7a; color: #fff; } .sk-W { background: #2f6b4f; color: #fff; }
+.sk-E { background: #7a5a2d; color: #fff; } .sk-R { background: #7a2d4f; color: #fff; }
+.scroll { overflow-x: auto; }
+table.games { border-collapse: collapse; width: 100%; font-size: 13px; }
+.games td { padding: 6px 8px; border-top: 1px solid var(--line); white-space: nowrap; vertical-align: middle; }
+.games .res { font-weight: 600; }
+.games tr.w .res { color: var(--accent); } .games tr.l .res { color: var(--gm); }
+.games .num { font-family: 'JetBrains Mono', monospace; text-align: right; }
+.games a, .vod a { color: var(--text); }
+img.mini { width: 24px; height: 24px; border-radius: 4px; vertical-align: middle; }
+img.gitem { width: 24px; height: 24px; border-radius: 4px; margin-right: 2px; vertical-align: middle; }
+.vod { font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; margin: 12px 0 0; }
+@media (max-width: 600px) { .skills { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
