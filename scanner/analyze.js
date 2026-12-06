@@ -1,6 +1,7 @@
 // Analyse : statistiques par champion et évaluation d'un joueur (OTP ? poste/build atypique ?).
 // Format compact d'une partie : { id, t, p: [[puuid, champ, pos, items[], keystone, win, name, tag], ...] }
-export const P = { puuid: 0, champ: 1, pos: 2, items: 3, key: 4, win: 5, name: 6, tag: 7 };
+export const P = { puuid: 0, champ: 1, pos: 2, items: 3, key: 4, win: 5, name: 6, tag: 7,
+  spells: 8, perks: 9, kda: 10, ban: 11, team: 12 };
 
 const inc = (o, k, n = 1) => { o[k] = (o[k] || 0) + n; };
 
@@ -20,13 +21,13 @@ export function championStats(matches, legendary) {
 }
 
 /** Évalue un joueur à partir de ses parties en cache. Renvoie null si pas assez de données. */
-export function evaluatePlayer(puuid, matchIds, matches, stats, statics, cfg) {
+export function evaluatePlayer(puuid, matchIds, matches, stats, statics, cfg, skills = {}) {
   const rows = [];
   for (const id of matchIds) {
     const m = matches[id];
     if (!m) continue;
     const row = m.p.find(r => r[P.puuid] === puuid);
-    if (row) rows.push({ row, t: m.t });
+    if (row) rows.push({ row, t: m.t, id, m });
   }
   if (rows.length < cfg.minGames) return null;
 
@@ -101,13 +102,69 @@ export function evaluatePlayer(puuid, matchIds, matches, stats, statics, cfg) {
     (roleAtypical ? 0.5 : 0) + (buildAtypical ? 0.3 : 0) +
     0.2 * (rarity.length ? Math.max(...rarity) : 0)));
 
+  const details = playerDetails(puuid, rows.filter(r => r.row[P.champ] === champ), skills, statics);
+
   return {
-    ...base, otp: true,
+    ...base, otp: true, details,
     champGames: own.length, champWins: wins,
     role, roleShare: round(roleGames / own.length), rolePop, roleAtypical, roleSource,
     sample: Math.max(popGames, 0),
     coreItems, keystone, buildAtypical, score,
   };
+}
+
+/** Runes, sorts d'invocateur, ban, montée des sorts et dernières parties sur le champion. */
+function playerDetails(puuid, games, skills, statics) {
+  const most = (list) => {
+    const c = {};
+    for (const x of list) if (x) c[x] = (c[x] || 0) + 1;
+    const top = Object.entries(c).sort((a, b) => b[1] - a[1])[0];
+    return top ? { key: top[0], n: top[1] } : null;
+  };
+  const n = games.length;
+
+  const runeTop = most(games.map(g => (g.row[P.perks] || []).join(',')).filter(k => k && !k.startsWith('0,')));
+  const runes = runeTop && { ids: runeTop.key.split(',').map(Number), share: round(runeTop.n / n) };
+
+  const spellTop = most(games.map(g => (g.row[P.spells] || []).slice().sort((a, b) => a - b).join(',')));
+  let spells = null;
+  if (spellTop) {
+    // On garde l'ordre (touche D / F) le plus fréquent pour cette paire
+    const ordered = most(games.map(g => g.row[P.spells])
+      .filter(sp => sp && sp.slice().sort((a, b) => a - b).join(',') === spellTop.key).map(sp => sp.join(',')));
+    spells = { ids: ordered.key.split(',').map(Number), share: round(spellTop.n / n) };
+  }
+
+  const bans = games.map(g => g.row[P.ban]).filter(b => b !== undefined && b > 0);
+  const banTop = most(bans);
+  const ban = banTop && { id: banTop.key, n: banTop.n, of: n };
+
+  // Montée des sorts : ordre de maximisation (Q/W/E) et séquence type
+  const seqs = games.map(g => skills[`${g.id}:${puuid}`]).filter(s => s && s.length >= 6);
+  let skill = null;
+  if (seqs.length) {
+    const maxOrder = seq => {
+      const cnt = { Q: 0, W: 0, E: 0 }, order = [];
+      for (const c of seq) if (c in cnt && ++cnt[c] === 5) order.push(c);
+      for (const c of 'QWE') if (!order.includes(c)) order.push(c);
+      return order.join('>');
+    };
+    const orderTop = most(seqs.map(maxOrder));
+    const example = seqs.find(s => maxOrder(s) === orderTop.key);
+    skill = { order: orderTop.key, sequence: example.slice(0, 18), sample: seqs.length };
+  }
+
+  const recent = games.slice().sort((a, b) => b.t - a.t).slice(0, 10).map(g => {
+    const r = g.row;
+    const opp = g.m.p.find(o => o[P.team] !== r[P.team] && o[P.pos] && o[P.pos] === r[P.pos]);
+    return {
+      id: g.id, t: g.t, d: g.m.d || 0, win: r[P.win], kda: r[P.kda] || null,
+      items: r[P.items] || [], vs: opp ? statics.champions[opp[P.champ]]?.key || null : null,
+      vsName: opp ? opp[P.champ] : null, skills: skills[`${g.id}:${puuid}`] || null,
+    };
+  });
+
+  return { runes, spells, ban, skill, games: recent };
 }
 
 const round = x => Math.round(x * 1000) / 1000;

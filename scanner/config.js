@@ -25,6 +25,7 @@ export const CONFIG = {
   // --- Détection OTP ---
   matchIds: num('MATCH_IDS', 20),          // parties récentes listées (ranked solo)
   matchDetails: num('MATCH_DETAILS', 15),  // parties dont on télécharge le détail
+  timelines: num('TIMELINES', 3),          // parties dont on récupère la montée des sorts (OTP)
   minGames: num('MIN_GAMES', 8),           // nb minimum de parties analysées
   otpShare: num('OTP_SHARE', 0.6),         // part minimale sur le champion principal
   masteryPrefilter: env('MASTERY_PREFILTER', '1') === '1',

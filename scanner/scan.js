@@ -29,9 +29,13 @@ async function main() {
 
   const playersFile = path.join(cfg.stateDir, 'players.json');
   const matchesFile = path.join(cfg.stateDir, 'matches.json');
+  const skillsFile = path.join(cfg.stateDir, 'skills.json');
   const players = readJson(playersFile, {});   // puuid → { region, checkedAt, matchIds, otp }
   const matches = readJson(matchesFile, {});   // matchId → partie compacte
-  const save = () => { writeJson(playersFile, players); writeJson(matchesFile, matches); };
+  const skills = readJson(skillsFile, {});     // "matchId:puuid" → "QWEQQRQ…"
+  const save = () => {
+    writeJson(playersFile, players); writeJson(matchesFile, matches); writeJson(skillsFile, skills);
+  };
 
   console.log('Chargement des données du jeu…');
   const statics = await loadStatic(cfg.lang);
@@ -41,19 +45,59 @@ async function main() {
   let timeUp = false;
   let saving = setInterval(save, 5 * 60000);
 
+  const isFresh = m => m?.v === 2;
+
   async function fetchMatch(region, id) {
-    if (matches[id]) return;
+    if (isFresh(matches[id])) return;
     const m = await riot.get(region.regional, `/lol/match/v5/matches/${id}`);
     if (!m?.info) return;
+    const bans = {};
+    for (const team of m.info.teams || []) {
+      for (const b of team.bans || []) bans[`${team.teamId}:${b.pickTurn}`] = b.championId;
+    }
     matches[id] = {
+      v: 2,
       t: m.info.gameCreation,
-      p: m.info.participants.map(x => [
-        x.puuid, x.championName, x.teamPosition || x.individualPosition || '',
-        [x.item0, x.item1, x.item2, x.item3, x.item4, x.item5].filter(Boolean).map(String),
-        x.perks?.styles?.[0]?.selections?.[0]?.perk || 0,
-        x.win ? 1 : 0, x.riotIdGameName || x.summonerName || '?', x.riotIdTagline || '',
-      ]),
+      d: m.info.gameDuration,
+      p: m.info.participants.map((x, i) => {
+        const team = x.teamId || (i < 5 ? 100 : 200);
+        const st = x.perks?.styles || [];
+        const sh = x.perks?.statPerks || {};
+        return [
+          x.puuid, x.championName, x.teamPosition || x.individualPosition || '',
+          [x.item0, x.item1, x.item2, x.item3, x.item4, x.item5].filter(Boolean).map(String),
+          st[0]?.selections?.[0]?.perk || 0,
+          x.win ? 1 : 0, x.riotIdGameName || x.summonerName || '?', x.riotIdTagline || '',
+          [x.summoner1Id, x.summoner2Id],
+          [st[0]?.style || 0, st[1]?.style || 0,
+            ...[0, 1, 2, 3].map(k => st[0]?.selections?.[k]?.perk || 0),
+            ...[0, 1].map(k => st[1]?.selections?.[k]?.perk || 0),
+            sh.offense || 0, sh.flex || 0, sh.defense || 0],
+          [x.kills, x.deaths, x.assists],
+          bans[`${team}:${(i % 5) + 1}`] ?? bans[`${team}:${i + 1}`] ?? -1,
+          team,
+        ];
+      }),
     };
+  }
+
+  // Montée des sorts (Q/W/E/R) d'un joueur dans une partie : 1 requête « timeline »
+  async function fetchSkills(region, id, puuid) {
+    const k = `${id}:${puuid}`;
+    if (skills[k] !== undefined) return;
+    const tl = await riot.get(region.regional, `/lol/match/v5/matches/${id}/timeline`);
+    if (!tl?.info) { skills[k] = ''; return; }
+    const pid = (tl.metadata?.participants || []).indexOf(puuid) + 1 ||
+      (tl.info.participants || []).find(p => p.puuid === puuid)?.participantId;
+    let seq = '';
+    for (const f of tl.info.frames || []) {
+      for (const e of f.events || []) {
+        if (e.type === 'SKILL_LEVEL_UP' && e.participantId === pid && e.levelUpType !== 'EVOLVE') {
+          seq += 'QWER'[e.skillSlot - 1] || '';
+        }
+      }
+    }
+    skills[k] = seq;
   }
 
   async function scanPlayer(regionKey, entry) {
@@ -73,6 +117,18 @@ async function main() {
       `/lol/match/v5/matches/by-puuid/${entry.puuid}/ids?queue=420&type=ranked&count=${cfg.matchIds}`) || [];
     const keep = ids.slice(0, cfg.matchDetails);
     for (const id of keep) await fetchMatch(region, id);
+
+    // OTP probable → on récupère aussi la montée des sorts de ses dernières parties sur le champion
+    const mine = keep.map(id => ({ id, row: matches[id]?.p.find(r => r[0] === entry.puuid) }))
+      .filter(x => x.row);
+    const counts = {};
+    for (const { row } of mine) counts[row[1]] = (counts[row[1]] || 0) + 1;
+    const [champ, n] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0] || [];
+    if (champ && n / Math.max(mine.length, 1) >= cfg.otpShare) {
+      for (const { id } of mine.filter(x => x.row[1] === champ).slice(0, cfg.timelines)) {
+        await fetchSkills(region, id, entry.puuid);
+      }
+    }
     players[entry.puuid] = { region: regionKey, checkedAt: now, matchIds: keep };
   }
 
@@ -94,6 +150,7 @@ async function main() {
     const todo = entries.filter(e => {
       const p = players[e.puuid];
       if (!p) return true;
+      if (p.matchIds?.some(id => !isFresh(matches[id]))) return true; // ancien format de cache
       const days = p.otp === false ? cfg.recheckOtherDays : cfg.recheckOtpDays;
       return now - p.checkedAt > days * DAY;
     });
@@ -131,7 +188,7 @@ async function main() {
     for (const e of entries) {
       const p = players[e.puuid];
       if (!p?.matchIds) continue;
-      const res = evaluatePlayer(e.puuid, p.matchIds, matches, stats, statics, cfg);
+      const res = evaluatePlayer(e.puuid, p.matchIds, matches, stats, statics, cfg, skills);
       p.otp = Boolean(res?.otp);
       if (!res?.otp) continue;
       out.push({ region: regionKey, tier: e.tier, lp: e.lp, wins: e.wins, losses: e.losses,
@@ -142,12 +199,22 @@ async function main() {
   // Nettoyage du cache : on garde les parties récentes ou encore utilisées
   const used = new Set(Object.values(players).flatMap(p => p.matchIds || []));
   const cutoff = Date.now() - cfg.matchMaxAgeDays * DAY;
-  for (const [id, m] of Object.entries(matches)) if (m.t < cutoff && !used.has(id)) delete matches[id];
+  for (const [id, m] of Object.entries(matches)) {
+    if ((m.t < cutoff || !isFresh(m)) && !used.has(id)) delete matches[id];
+  }
+  for (const k of Object.keys(skills)) if (!matches[k.split(':')[0]]) delete skills[k];
   save();
 
   const usedChamps = new Set(out.map(p => p.champion));
   const usedItems = new Set(out.flatMap(p => p.coreItems.map(i => i.id)));
   const usedKeys = new Set(out.map(p => p.keystone?.id).filter(Boolean));
+  const usedRunes = new Set(out.flatMap(p => p.details?.runes?.ids || []));
+  const usedSpells = new Set(out.flatMap(p => p.details?.spells?.ids || []));
+  const usedChampKeys = new Set(out.flatMap(p => [p.details?.ban?.id,
+    ...(p.details?.games || []).map(g => g.vs)]).filter(Boolean));
+  for (const p of out) for (const g of p.details?.games || []) for (const i of g.items) usedItems.add(i);
+  const champByKey = Object.fromEntries(Object.entries(statics.champions).map(([id, c]) => [c.key, id]));
+  for (const k of usedChampKeys) if (champByKey[k]) usedChamps.add(champByKey[k]);
   const pick = (obj, keys) => Object.fromEntries([...keys].filter(k => obj[k]).map(k => [k, obj[k]]));
 
   writeJson(cfg.outFile, {
@@ -160,8 +227,11 @@ async function main() {
     thresholds: { otpShare: cfg.otpShare, roleRare: cfg.roleRareShare, itemRare: cfg.itemRareShare,
       minSample: cfg.minSample, minGames: cfg.minGames },
     champions: pick(Object.fromEntries(Object.entries(statics.champions).map(([k, v]) => [k, v.name])), usedChamps),
-    items: pick(Object.fromEntries(Object.entries(statics.legendary).map(([k, v]) => [k, v.name])), usedItems),
+    items: pick(statics.itemNames, usedItems),
     keystones: pick(statics.keystones, usedKeys),
+    runes: pick(statics.runes, usedRunes),
+    spells: pick(statics.spells, usedSpells),
+    champByKey: pick(champByKey, usedChampKeys),
     matchesAnalysed: Object.keys(matches).length,
     players: out,
   });

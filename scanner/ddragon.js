@@ -12,11 +12,18 @@ async function getJson(url) {
 export async function loadStatic(lang) {
   const [version] = await getJson(`${DD()}/api/versions.json`);
   const base = `${DD()}/cdn/${version}/data/${lang}`;
-  const [champs, items, runes] = await Promise.all([
+  const [champs, items, runes, summs] = await Promise.all([
     getJson(`${base}/champion.json`),
     getJson(`${base}/item.json`),
     getJson(`${base}/runesReforged.json`),
+    getJson(`${base}/summoner.json`),
   ]);
+
+  const spells = {};
+  for (const sp of Object.values(summs.data)) spells[sp.key] = { name: sp.name, image: sp.image?.full };
+
+  const itemNames = {};
+  for (const [id, it] of Object.entries(items.data)) itemNames[id] = it.name;
 
   const champions = {};
   for (const c of Object.values(champs.data)) champions[c.id] = { name: c.name, key: c.key };
@@ -33,8 +40,11 @@ export async function loadStatic(lang) {
   }
 
   const keystones = {};
+  const allRunes = {};
   for (const tree of runes) {
+    allRunes[tree.id] = { name: tree.name, icon: tree.icon };
     for (const r of tree.slots[0].runes) keystones[r.id] = { name: r.name, icon: r.icon };
+    for (const slot of tree.slots) for (const r of slot.runes) allRunes[r.id] = { name: r.name, icon: r.icon };
   }
 
   let positions = {};
@@ -49,5 +59,5 @@ export async function loadStatic(lang) {
     console.warn('Postes Meraki indisponibles (facultatif) :', e.message);
   }
 
-  return { version, champions, legendary, keystones, positions };
+  return { version, champions, legendary, keystones, positions, runes: allRunes, spells, itemNames };
 }
