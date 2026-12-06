@@ -186,10 +186,15 @@ function details(p, cname) {
   return `<div class="det">
     <div class="det-grid">${parts.join('')}</div>
     ${games ? `<h4>Dernières parties sur ${esc(cname)}</h4><div class="scroll"><table class="games">${games}</table></div>` : ''}
+    <p class="vod">En direct :
+      <a href="https://op.gg/lol/summoners/${r.opgg}/${encodeURIComponent(p.name)}-${encodeURIComponent(p.tag)}/ingame" target="_blank" rel="noopener">partie en cours (op.gg)</a>
+      <span class="muted">champions, runes et adversaires de sa partie actuelle, sans vidéo</span></p>
     <p class="vod">Revoir ses parties :
-      <a href="https://www.youtube.com/results?search_query=${vodQ}" target="_blank" rel="noopener">chercher sur YouTube</a>
-      <a href="https://www.twitch.tv/search?term=${encodeURIComponent(p.name)}" target="_blank" rel="noopener">chercher sur Twitch</a>
-      <span class="muted">Riot ne fournit pas les vidéos des parties : ces liens cherchent si le joueur stream ou publie ses games.</span></p>
+      <a href="https://www.youtube.com/results?search_query=${vodQ}" target="_blank" rel="noopener">YouTube</a>
+      <a href="https://www.twitch.tv/search?term=${encodeURIComponent(p.name)}" target="_blank" rel="noopener">Twitch</a>
+      <a href="https://www.sooplive.co.kr/search?szLocation=total_search&amp;szSearchType=total&amp;szKeyword=${encodeURIComponent(p.name)}" target="_blank" rel="noopener">SOOP</a>
+      <a href="https://chzzk.naver.com/search?query=${encodeURIComponent(p.name)}" target="_blank" rel="noopener">Chzzk</a>
+      <span class="muted">Riot ne fournit pas les vidéos : ces liens cherchent si le joueur stream ou publie ses games (SOOP et Chzzk pour les Coréens).</span></p>
   </div>`;
 }
 
