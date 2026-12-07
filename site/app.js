@@ -213,9 +213,9 @@ function renderNav(route) {
       return `<a class="item ${route === id ? 'on' : ''}" href="#/${id}" title="${label}">${ic(icon)}<span class="label">${label}</span>${n !== '' ? `<span class="n">${n}</span>` : ''}</a>`;
     }).join('')}`).join('')}
     <div class="nav-foot">
-      <div class="scan-state" title="Le scan se relance toutes les 6 heures">
-        <span class="dot ${ageH !== null && ageH > 9 ? 'late' : ''}"></span>
-        <div><b>${ageH === null ? 'Scanner en attente' : ageH > 9 ? 'Scan en retard' : 'Scanner actif'}</b>Mis à jour le ${esc(when)}</div>
+      <div class="scan-state" title="Un scan dure environ 5 h 30 et se relance toutes les 6 heures">
+        <span class="dot ${ageH !== null && ageH > 14 ? 'late' : ''}"></span>
+        <div><b>${ageH === null ? 'Scanner en attente' : ageH > 14 ? 'Scan en retard' : 'Scanner actif'}</b>Mis à jour le ${esc(when)}</div>
       </div>
       <button class="collapse-btn desk" id="collapse" aria-label="${collapsed ? 'Déplier' : 'Réduire'} la navigation">${ic('panel')}<span class="label">Réduire le menu</span></button>
     </div>`;
