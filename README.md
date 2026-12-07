@@ -33,13 +33,15 @@ Dans le dépôt : **Settings → Secrets and variables → Actions → New repos
 Onglet **Actions → Scan Riot API → Run workflow**. Ensuite le scan se relance tout seul toutes les 6 heures
 et met à jour `site/data/players.json`.
 
-### 5. Brancher Netlify (comme pour Rempart)
-**Add new site → Import an existing project → GitHub**, choisis le dépôt. Le fichier `netlify.toml`
-règle déjà tout (dossier publié : `site`, pas de commande de build). Chaque scan déclenche un redéploiement.
+### 5. Mise en ligne : GitHub Pages
+Le site est publié sur **https://shiookings-dev.github.io/hors-piste/** par le workflow
+`Publier le site (GitHub Pages)`, après chaque scan et à chaque modification du dossier `site`.
+(Réglage du dépôt : **Settings → Pages → Source : GitHub Actions**.) Netlify n'est plus utilisé : son
+offre gratuite limite le nombre de mises en ligne par mois.
 
 ## Combien de temps avant d'avoir des résultats ?
 Une clé perso autorise environ **100 requêtes toutes les 2 minutes par région**. Il y a plusieurs milliers
-de Master+ par serveur, donc le premier passage complet prend **un à trois jours** : chaque scan dure
+de Master+ par serveur, donc le premier passage complet prend **plusieurs jours** (environ 11 000 Master+ par serveur) : chaque scan dure
 5 h 30 au maximum, puis le suivant reprend là où il s'était arrêté (le haut du ladder est traité en premier).
 Les parties déjà téléchargées sont gardées en cache, et les joueurs ne sont revérifiés que tous les 3 jours
 (OTP) ou 10 jours (les autres). EUW et EUNE partagent la même limite pour les parties, donc ces deux
