@@ -4,10 +4,7 @@ on:
   push:
     branches: [main]
     paths: ["site/**"]
-  # Après chaque scan (les commits du scan ne déclenchent pas « push » tout seuls)
-  workflow_run:
-    workflows: ["Scan Riot API"]
-    types: [completed]
+  # (Après chaque scan, la mise en ligne est faite directement par le workflow « Scan Riot API ».)
   workflow_dispatch:
 
 permissions:
