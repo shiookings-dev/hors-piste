@@ -1,64 +1,7 @@
 <!DOCTYPE html>
-<html lang="fr">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hors-Piste · Matchups hors poste</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
-<style>
-  .pick-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  #combo { min-width: 280px; font-size: 15px; }
-  .combo-head { display: flex; gap: 16px; align-items: center; margin: 6px 0 18px; }
-  .combo-head img { width: 64px; height: 64px; border-radius: 10px; }
-  .combo-head h2 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
-  .combo-head p { margin: 4px 0 0; color: var(--muted); }
-  h3 { font-size: 15px; margin: 26px 0 10px; }
-  table.mu { border-collapse: collapse; width: 100%; font-size: 13.5px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-  .mu th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
-  .mu td { padding: 7px 10px; border-top: 1px solid var(--line); white-space: nowrap; vertical-align: middle; }
-  .mu tr.click { cursor: pointer; } .mu tr.click:hover td { background: var(--panel-2); }
-  .mu tr.sel td { background: #1f2a12; }
-  .mu .num { font-family: 'JetBrains Mono', monospace; text-align: right; }
-  .mu tr.w .res { color: var(--accent); font-weight: 600; } .mu tr.l .res { color: var(--gm); font-weight: 600; }
-  .mu a { color: var(--text); }
-  .ico { width: 26px; height: 26px; border-radius: 5px; vertical-align: middle; margin-right: 2px; }
-  .ico.r { border-radius: 50%; background: #000; }
-  .ico.sm { width: 20px; height: 20px; }
-  .runeset { display: inline-flex; align-items: center; gap: 2px; }
-  .runeset .gap { width: 6px; }
-  .who small { color: var(--muted); }
-  .note { color: var(--muted); font-size: 13px; max-width: 80ch; }
-  @media (max-width: 700px) { #combo { min-width: 0; width: 100%; } }
-</style>
-</head>
-<body>
-<header class="top">
-  <div class="brand">
-    <h1>Hors<span>-</span>Piste</h1>
-    <p>Toutes les parties Master+ où un champion est joué à un poste rare, par n'importe quel joueur.</p>
-    <nav class="tabs"><a href="./">OTP atypiques</a><a href="matchups.html" class="on">Matchups hors poste</a></nav>
-  </div>
-  <div class="meta" id="meta"></div>
-</header>
-
-<section class="filters">
-  <div class="pick-bar">
-    <input id="q" type="search" placeholder="Filtrer : Bel'Veth, top…" autocomplete="off">
-    <select id="combo" aria-label="Champion et poste"></select>
-    <div class="chips" id="regions"></div>
-  </div>
-</section>
-
-<main id="main"><p class="note">Chargement…</p></main>
-
-<footer>
-  Hors-Piste n'est pas approuvé par Riot Games et ne reflète pas les opinions de Riot Games ni de quiconque
-  officiellement impliqué dans la production ou la gestion de League of Legends. League of Legends et Riot Games
-  sont des marques déposées de Riot Games, Inc.
-</footer>
-<script src="matchups.js"></script>
-</body>
-</html>
+<html lang="fr"><head><meta charset="utf-8"><title>Hors-Piste</title>
+<script>
+  // Ancienne page « Matchups hors poste » : redirige vers le Champion Explorer
+  var m = location.hash.match(/^#([A-Za-z]+)-([A-Z]+)$/);
+  location.replace('./#/champions' + (m ? '/' + m[1] + '/' + m[2] : ''));
+</script></head><body></body></html>

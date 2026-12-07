@@ -3,65 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hors-Piste · OTP atypiques Master+</title>
+<title>Hors-Piste · Les OTP qui défient la méta</title>
+<meta name="description" content="Joueurs Master, Grandmaster et Challenger de League of Legends qui jouent leur champion à un poste ou avec un build inhabituel.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://ddragon.leagueoflegends.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23151922'/%3E%3Cpath d='M9 26V6M17 26V6' stroke='%23343C4C' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M13 22 26 9M19 9h7v7' stroke='%23C5F36B' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E">
 </head>
 <body>
-<header class="top">
-  <div class="brand">
-    <h1>Hors<span>-</span>Piste</h1>
-    <p>Les OTP Master+ qui jouent leur champion là où personne ne l'attend.</p>
-    <nav class="tabs"><a href="./" class="on">OTP atypiques</a><a href="matchups.html">Matchups hors poste</a></nav>
+<div class="app" id="app">
+  <aside class="nav" id="nav" aria-label="Navigation principale"></aside>
+  <div class="main">
+    <div class="topbar">
+      <button class="btn icon" id="navToggle" aria-label="Ouvrir la navigation"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <span class="logo-word">Hors<b>-</b>Piste</span>
+    </div>
+    <div id="view" class="page" tabindex="-1">
+      <div class="sk" style="height:120px;margin-bottom:16px"></div>
+      <div class="sk sk-row"></div><div class="sk sk-row"></div><div class="sk sk-row"></div><div class="sk sk-row"></div>
+    </div>
+    <footer class="legal">
+      <p>Raretés : un poste est « peu commun » sous 10 % des parties Master+ du champion, « rare » sous 6 %, « très rare » sous 3 % et « extrêmement rare » sous 1 %. Les pourcentages sont calculés sur les parties analysées par le scanner, sans compter celles du joueur lui-même.</p>
+      <p>Hors-Piste n'est pas approuvé par Riot Games et ne reflète pas les opinions de Riot Games ni de quiconque officiellement impliqué dans la production ou la gestion de League of Legends. League of Legends et Riot Games sont des marques déposées de Riot Games, Inc.</p>
+    </footer>
   </div>
-  <div class="meta" id="meta"></div>
-</header>
-
-<section class="filters" aria-label="Filtres">
-  <input id="q" type="search" placeholder="Pseudo ou champion…" autocomplete="off">
-  <div class="seg" id="mode" role="radiogroup" aria-label="Type">
-    <button data-v="any" class="on">Tout l'atypique</button>
-    <button data-v="role">Hors poste</button>
-    <button data-v="build">Build atypique</button>
-    <button data-v="all">Tous les OTP</button>
-  </div>
-  <div class="chips" id="regions"></div>
-  <select id="tier" aria-label="Palier">
-    <option value="">Tous paliers</option>
-    <option value="CHALLENGER">Challenger</option>
-    <option value="GRANDMASTER">Grandmaster</option>
-    <option value="MASTER">Master</option>
-  </select>
-  <select id="role" aria-label="Poste joué">
-    <option value="">Tous postes</option>
-    <option value="TOP">Top</option>
-    <option value="JUNGLE">Jungle</option>
-    <option value="MIDDLE">Mid</option>
-    <option value="BOTTOM">ADC</option>
-    <option value="UTILITY">Support</option>
-  </select>
-  <select id="sort" aria-label="Tri">
-    <option value="score">Plus originaux</option>
-    <option value="lp">Meilleur classement</option>
-    <option value="wr">Meilleur winrate</option>
-    <option value="otp">Plus « one-trick »</option>
-    <option value="recent">Joué récemment</option>
-  </select>
-  <label class="fav-toggle"><input type="checkbox" id="favOnly"> ★ Favoris</label>
-</section>
-
-<main>
-  <div class="count" id="count"></div>
-  <ol class="list" id="list"></ol>
-</main>
-
-<footer>
-  Hors-Piste n'est pas approuvé par Riot Games et ne reflète pas les opinions de Riot Games ni de quiconque
-  officiellement impliqué dans la production ou la gestion de League of Legends. League of Legends et Riot Games
-  sont des marques déposées de Riot Games, Inc.
-</footer>
+</div>
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="Profil du joueur"></aside>
 <script src="app.js"></script>
 </body>
 </html>
