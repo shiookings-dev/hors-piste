@@ -168,3 +168,39 @@ function playerDetails(puuid, games, skills, statics) {
 }
 
 const round = x => Math.round(x * 1000) / 1000;
+
+const MATCH_REGION = { EUW1: 'euw', EUN1: 'eune', KR: 'kr', NA1: 'na' };
+
+/**
+ * Toutes les parties (n'importe quel joueur) où un champion est joué à un poste rare pour lui.
+ * Renvoie [{ champ, role, share, total, games: [...] }], les combinaisons les plus jouées en premier.
+ */
+export function offRoleGames(matches, stats, statics, cfg, ladder) {
+  const combos = {};
+  const watch = new Set((cfg.watch || []).map(s => s.toLowerCase()));
+  for (const [id, m] of Object.entries(matches)) {
+    if (m.v !== 2) continue;
+    const region = MATCH_REGION[id.split('_')[0]] || '';
+    for (const r of m.p) {
+      const champ = r[P.champ], role = r[P.pos];
+      if (!role) continue;
+      const s = stats[champ];
+      const share = s && s.games ? (s.roles[role] || 0) / s.games : 0;
+      const rare = s && s.games >= cfg.minSample && share < cfg.roleRareShare;
+      if (!rare && !watch.has(`${champ}:${role}`.toLowerCase())) continue;
+      const opp = m.p.find(o => o[P.team] !== r[P.team] && o[P.pos] === role);
+      const lad = ladder[r[P.puuid]];
+      const c = (combos[`${champ}:${role}`] ||= { champ, role, share: round(share), total: 0, games: [] });
+      c.total++;
+      c.games.push({
+        id, t: m.t, d: m.d || 0, region,
+        name: r[P.name], tag: r[P.tag], tier: lad?.tier || null, lp: lad?.lp ?? null,
+        win: r[P.win], kda: r[P.kda], items: r[P.items], perks: r[P.perks], spells: r[P.spells],
+        vs: opp ? opp[P.champ] : null,
+      });
+    }
+  }
+  const list = Object.values(combos);
+  for (const c of list) c.games = c.games.sort((a, b) => b.t - a.t).slice(0, cfg.offroleMax);
+  return list.sort((a, b) => b.total - a.total);
+}

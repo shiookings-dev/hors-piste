@@ -43,7 +43,13 @@ export const CONFIG = {
   recheckOtherDays: num('RECHECK_OTHER_DAYS', 10),
   matchMaxAgeDays: num('MATCH_MAX_AGE_DAYS', 45),
 
+  // Page « Matchups hors poste » : parties gardées par combinaison champion/poste
+  offroleMax: num('OFFROLE_MAX', 80),
+  // Combinaisons à toujours inclure même si elles ne sont pas rares, ex. "Belveth:TOP,Elise:TOP"
+  watch: env('WATCH', '').split(',').map(s => s.trim()).filter(Boolean),
+
   stateDir: env('STATE_DIR', 'state'),
   outFile: env('OUT_FILE', 'site/data/players.json'),
+  offroleFile: env('OFFROLE_FILE', 'site/data/offrole.json'),
   lang: env('DDRAGON_LANG', 'fr_FR'),
 };

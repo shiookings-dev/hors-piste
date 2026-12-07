@@ -6,7 +6,7 @@ import path from 'node:path';
 import { CONFIG, REGIONS } from './config.js';
 import { RiotClient, TimeUp, FatalApiError } from './riot.js';
 import { loadStatic } from './ddragon.js';
-import { championStats, evaluatePlayer } from './analyze.js';
+import { championStats, evaluatePlayer, offRoleGames } from './analyze.js';
 
 const DAY = 86400000;
 const TIER_PATH = {
@@ -235,6 +235,28 @@ async function main() {
     matchesAnalysed: Object.keys(matches).length,
     players: out,
   });
+
+  // --- Page « Matchups hors poste » : toutes les parties, pas seulement les OTP ---
+  const ladderMap = {};
+  for (const entries of Object.values(ladders)) for (const e of entries) ladderMap[e.puuid] = { tier: e.tier, lp: e.lp };
+  const combos = offRoleGames(matches, stats, statics, cfg, ladderMap);
+  const oItems = new Set(), oRunes = new Set(), oSpells = new Set(), oChamps = new Set();
+  for (const c of combos) {
+    oChamps.add(c.champ);
+    for (const g of c.games) {
+      g.items.forEach(i => oItems.add(i)); (g.perks || []).forEach(r => oRunes.add(r));
+      (g.spells || []).forEach(sp => oSpells.add(sp)); if (g.vs) oChamps.add(g.vs);
+    }
+  }
+  writeJson(cfg.offroleFile, {
+    generatedAt: Date.now(), version: statics.version,
+    regions: Object.fromEntries(Object.keys(ladders).map(r => [r, REGIONS[r]])),
+    matchesAnalysed: Object.keys(matches).length,
+    champions: pick(Object.fromEntries(Object.entries(statics.champions).map(([k, v]) => [k, v.name])), oChamps),
+    items: pick(statics.itemNames, oItems), runes: pick(statics.runes, oRunes), spells: pick(statics.spells, oSpells),
+    combos,
+  });
+  console.log(`Matchups hors poste : ${combos.length} combinaisons, ${combos.reduce((n, c) => n + c.total, 0)} parties.`);
 
   const mins = ((Date.now() - started) / 60000).toFixed(1);
   console.log(`OK : ${out.length} OTP trouvés (${out.filter(p => p.roleAtypical).length} hors poste, ` +
