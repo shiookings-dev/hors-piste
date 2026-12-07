@@ -163,3 +163,9 @@ img.mini { width: 24px; height: 24px; border-radius: 4px; vertical-align: middle
 img.gitem { width: 24px; height: 24px; border-radius: 4px; margin-right: 2px; vertical-align: middle; }
 .vod { font-size: 13px; display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; margin: 12px 0 0; }
 @media (max-width: 600px) { .skills { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
+
+/* --- Onglets entre les pages --- */
+.tabs { display: flex; gap: 6px; margin-top: 14px; }
+.tabs a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 99px; }
+.tabs a.on { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); font-weight: 600; }
+.tabs a:hover:not(.on) { color: var(--text); }
