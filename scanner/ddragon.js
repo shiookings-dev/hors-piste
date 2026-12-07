@@ -41,6 +41,7 @@ export async function loadStatic(lang) {
 
   const keystones = {};
   const allRunes = {};
+  const trees = runes.map(t => ({ id: t.id, slots: t.slots.map(sl => sl.runes.map(r => r.id)) }));
   for (const tree of runes) {
     allRunes[tree.id] = { name: tree.name, icon: tree.icon };
     for (const r of tree.slots[0].runes) keystones[r.id] = { name: r.name, icon: r.icon };
@@ -59,5 +60,5 @@ export async function loadStatic(lang) {
     console.warn('Postes Meraki indisponibles (facultatif) :', e.message);
   }
 
-  return { version, champions, legendary, keystones, positions, runes: allRunes, spells, itemNames };
+  return { version, champions, legendary, keystones, positions, runes: allRunes, trees, spells, itemNames };
 }

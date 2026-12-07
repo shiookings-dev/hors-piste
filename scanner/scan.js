@@ -191,8 +191,9 @@ async function main() {
       const res = evaluatePlayer(e.puuid, p.matchIds, matches, stats, statics, cfg, skills);
       p.otp = Boolean(res?.otp);
       if (!res?.otp) continue;
+      p.firstSeen ||= p.checkedAt || Date.now(); // première détection comme OTP
       out.push({ region: regionKey, tier: e.tier, lp: e.lp, wins: e.wins, losses: e.losses,
-        checkedAt: p.checkedAt, ...res });
+        checkedAt: p.checkedAt, firstSeen: p.firstSeen, ...res });
     }
   }
 
@@ -217,6 +218,19 @@ async function main() {
   for (const k of usedChampKeys) if (champByKey[k]) usedChamps.add(champByKey[k]);
   const pick = (obj, keys) => Object.fromEntries([...keys].filter(k => obj[k]).map(k => [k, obj[k]]));
 
+  // Référence « méta » par champion (toutes les parties Master+ observées) pour le comparateur
+  const top = (bucket, games, n) => Object.entries(bucket || {}).sort((a, b) => b[1] - a[1]).slice(0, n)
+    .map(([k, c]) => [k, Math.round(1000 * c / games) / 1000]);
+  const meta = {};
+  for (const champ of new Set(out.map(p => p.champion))) {
+    const st = stats[champ];
+    if (!st?.games) continue;
+    meta[champ] = { games: st.games, roles: top(st.roles, st.games, 5), items: top(st.items, st.games, 8),
+      keys: top(st.keys, st.games, 3) };
+    meta[champ].items.forEach(([i]) => usedItems.add(i));
+    meta[champ].keys.forEach(([k]) => usedKeys.add(Number(k)));
+  }
+
   writeJson(cfg.outFile, {
     generatedAt: Date.now(),
     version: statics.version,
@@ -229,10 +243,11 @@ async function main() {
     champions: pick(Object.fromEntries(Object.entries(statics.champions).map(([k, v]) => [k, v.name])), usedChamps),
     items: pick(statics.itemNames, usedItems),
     keystones: pick(statics.keystones, usedKeys),
-    runes: pick(statics.runes, usedRunes),
+    runes: statics.runes, trees: statics.trees,
     spells: pick(statics.spells, usedSpells),
     champByKey: pick(champByKey, usedChampKeys),
     matchesAnalysed: Object.keys(matches).length,
+    meta,
     players: out,
   });
 
