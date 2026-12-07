@@ -35,6 +35,7 @@ jobs:
           RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
           REGIONS: ${{ vars.REGIONS || 'euw,kr,na,eune' }}
           RIOT_RATE_LIMITS: ${{ vars.RIOT_RATE_LIMITS || '20:1,100:120' }}
+          WATCH: ${{ vars.WATCH || 'Belveth:TOP' }}
           MAX_MINUTES: 330
         run: node scanner/scan.js
 
@@ -49,7 +50,7 @@ jobs:
         run: |
           git config user.name "hors-piste-bot"
           git config user.email "hors-piste-bot@users.noreply.github.com"
-          git add site/data/players.json
+          git add site/data/
           git diff --cached --quiet || git commit -m "Scan $(date -u +'%Y-%m-%d %H:%M')"
           git pull --rebase origin main
           git push
