@@ -2,7 +2,7 @@ name: Scan Riot API
 
 on:
   schedule:
-    - cron: "17 */6 * * *"   # toutes les 6 heures
+    - cron: "17 */6 * * *"   # filet de sécurité : GitHub saute parfois des déclenchements planifiés
   workflow_dispatch:          # bouton « Run workflow » pour lancer à la main
 
 concurrency:
@@ -13,6 +13,7 @@ permissions:
   contents: write
   pages: write
   id-token: write
+  actions: write
 
 jobs:
   scan:
@@ -75,3 +76,14 @@ jobs:
           path: site
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # Relance aussitôt le scan suivant : le scan tourne ainsi en continu, sans dépendre du planning
+  # de GitHub (qui retarde ou saute souvent les déclenchements). Pas de relance si le scan a échoué.
+  next:
+    needs: [scan, deploy]
+    if: always() && needs.scan.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run scan.yml --repo "${{ github.repository }}" --ref main
