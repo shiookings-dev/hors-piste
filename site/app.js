@@ -78,7 +78,7 @@ const most = (arr, keyFn = x => x) => {
 const hash = s => { let h = 2166136261; for (const c of s) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 
 // ---------- État ----------
-let DATA = null, OFF = null, offPromise = null;
+let DATA = null, OFF = null, offPromise = null, STY = null, styPromise = null;
 let favs = new Set(store.get('hp-favs', []));
 const DEFAULT_F = { q: '', regions: [], tier: '', role: '', sort: 'rare', favOnly: false, view: 'list' };
 let F = { ...DEFAULT_F, ...store.get('hp-filters', {}) };
@@ -561,6 +561,7 @@ function openProfile(k, push = true) {
       <div class="p-actions">${favBtn(p, 'btn')}<a class="btn" href="#/comparateur?p=${encodeURIComponent(keyOf(p))}">${ic('compare')}Comparer au build méta</a><a class="btn" href="#/champions/${esc(p.champion)}/${esc(p.role)}">${ic('layers')}Explorer ${esc(cname(p.champion))}</a>${linksInline(p)}</div>
     </div>
     <div class="p-body">
+      <section class="box c-12 style-box" id="stylebox"><h3>Style de jeu</h3><div class="sk" style="height:220px"></div></section>
       ${d.runes ? `<section class="box c-7"><h3>Runes <small>page utilisée dans ${pct(d.runes.share, 0)} de ses parties</small></h3>${treesHtml(d.runes.ids)}</section>`
         : `<section class="box c-7"><h3>Runes</h3><p class="dim">Disponibles après le prochain scan.</p></section>`}
       <section class="box c-5"><h3>Build signature <small>part de ses parties · des autres joueurs</small></h3>${buildHtml(p)}</section>
@@ -572,8 +573,58 @@ function openProfile(k, push = true) {
   el.scrollTop = 0;
   document.body.style.overflow = 'hidden';
   $('#pclose').focus();
+  loadStyles().then(() => { const box = $('#stylebox'); if (box && $('#drawer').classList.contains('open')) box.innerHTML = styleHtml(p, STY?.[keyOf(p)]); });
   if (push) { const h = location.hash.split('?')[0] || '#/decouvrir'; history.replaceState(null, '', `${h}?p=${encodeURIComponent(k)}`); }
 }
+// ---------- Style de jeu (données : data/styles.json, chargées à la première ouverture d'un profil) ----------
+function loadStyles() {
+  if (STY) return Promise.resolve(STY);
+  if (!styPromise) styPromise = fetch('data/styles.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null)
+    .catch(() => null).then(d => (STY = d?.styles || {}));
+  return styPromise;
+}
+const mmss = s => s === null || s === undefined ? '—' : `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const signed = (x, unit = '') => x === null || x === undefined ? '—' : `${x > 0 ? '+' : ''}${String(x).replace('.', ',')}${unit}`;
+const STYLE_KIND = { lane: ['Phase de lane', 'route'], back: ['Retours et achats', 'box'], map: ['Carte et combats', 'compass'], obj: ['Objectifs', 'trophy'], risk: ['Points à regarder', 'zap'] };
+function styleHtml(p, S) {
+  if (!S) return `<h3>Style de jeu</h3><p class="dim">Pas encore analysé : le style est calculé à partir de la chronologie de ses 5 dernières parties sur ${esc(cname(p.champion))}. Il apparaîtra après un prochain scan.</p>`;
+  const groups = Object.entries(STYLE_KIND).map(([k, [label, icon]]) => {
+    const tags = S.tags.filter(t => t.kind === k);
+    return tags.length ? `<div class="st-group"><div class="st-h">${ic(icon)}${label}</div>${tags.map(t => `<p class="st-tag ${t.tone}">${esc(t.txt)}</p>`).join('')}</div>` : '';
+  }).join('');
+  // Mini-carte : sorties de lane (3–14 min) et morts
+  const X = x => (x * 100 / 14870 * 400).toFixed(1), Y = y => (400 - y * 100 / 14980 * 400).toFixed(1);
+  const roam = S.roam.map(([x, y]) => `<circle cx="${X(x)}" cy="${Y(y)}" r="5" class="m-roam"/>`).join('');
+  const deaths = S.deaths.map(([t, x, y, solo]) => `<g class="m-death ${solo ? 'solo' : ''}" transform="translate(${X(x)} ${Y(y)})"><title>Mort à ${mmss(t)}${solo ? ' (1 contre 1)' : ''}</title><path d="M-5-5 5 5M5-5-5 5"/></g>`).join('');
+  const map = `<figure class="minimap"><div class="mm-wrap"><img src="${DD}/${v()}/img/map/map11.png" alt="Carte de la Faille de l'invocateur" loading="lazy"><svg viewBox="0 0 400 400" aria-hidden="true">${roam}${deaths}</svg></div>
+    <figcaption><span><i class="lg-roam"></i>hors de sa lane entre 3 et 14 min</span><span><i class="lg-death">×</i>morts</span><span><i class="lg-death solo">×</i>morts en 1 contre 1</span></figcaption></figure>`;
+  const tiles = [
+    ['CS à 10 min', S.cs10 ?? '—', S.d?.cs10 !== null && S.d?.cs10 !== undefined ? `${signed(S.d.cs10)} vs adversaire` : ''],
+    ['Or à 10 min', S.d?.g10 !== null && S.d?.g10 !== undefined ? signed(S.d.g10) : '—', 'écart avec l\'adversaire'],
+    ['Or à 15 min', S.d?.g15 !== null && S.d?.g15 !== undefined ? signed(S.d.g15) : '—', 'écart avec l\'adversaire'],
+    ['Avant 14 min', `${String(S.early[0]).replace('.', ',')} / ${String(S.early[1]).replace('.', ',')}`, 'kills / morts par partie'],
+    ['Niveau 6', mmss(S.lvl6), 'en moyenne'],
+    ['Premier retour', mmss(S.back1?.t), S.back1?.gold ? `${S.back1.gold.toLocaleString('fr-FR')} or dépensés` : ''],
+  ].map(([l, val, sub]) => `<div class="st-tile"><small>${l}</small><b>${val}</b><span>${sub}</span></div>`).join('');
+  const obj = [['grubs', 'Larves du Néant'], ['herald', 'Héraut'], ['drag', 'Dragons'], ['baron', 'Nashor']]
+    .filter(([k]) => S.obj?.[k]).map(([k, l]) => `<div class="rd off"><span>${l}</span><span class="b"><i style="width:${Math.round(S.obj[k].rate * 100)}%"></i></span><span class="v">${S.obj[k].mine}/${S.obj[k].team}</span></div>`).join('');
+  const buyRow = gm => {
+    const vs = gm.vs;
+    return `<tr class="${gm.win ? 'w' : 'l'}"><td class="${gm.win ? 'res-w' : 'res-l'}">${gm.win ? 'V' : 'D'}</td>
+      <td>${vs ? champImg(vs, 'portrait xs') : ''}</td>
+      <td><span class="items">${(gm.start || []).map(i => itemImg(i, 'ico sm')).join('')}</span></td>
+      <td>${gm.back1 ? `<span class="cell-ic"><span class="mono dim">${mmss(gm.back1.t)}</span><span class="items">${gm.back1.items.map(i => itemImg(i, 'ico sm')).join('')}</span></span>` : '—'}</td>
+      <td><span class="buys">${(gm.buys || []).map(([t, i]) => `<span class="buy">${itemImg(i)}<small>${mmss(t)}</small></span>`).join('<span class="arrow">›</span>')}</span></td></tr>`;
+  };
+  return `<h3>Style de jeu <small>calculé sur ses ${S.n} dernières parties sur ${esc(cname(p.champion))} · chronologie officielle Riot</small></h3>
+    <div class="st-grid"><div class="st-tags">${groups}</div>${map}</div>
+    <div class="st-tiles">${tiles}</div>
+    ${obj ? `<div class="st-obj"><div class="st-h">${ic('trophy')}Objectifs pris par son équipe auxquels il participe</div><div class="roles-dist">${obj}</div></div>` : ''}
+    <div class="st-h" style="margin-top:20px">${ic('box')}Ordre d'achat réel, partie par partie</div>
+    <div style="overflow-x:auto"><table class="tbl buy-tbl"><thead><tr><th></th><th>vs</th><th>Départ</th><th>1er retour</th><th>Objets finis (minute d'achat)</th></tr></thead><tbody>${S.games.map(buyRow).join('')}</tbody></table></div>
+    <p class="note">Ces chiffres décrivent ce qu'il fait et quand (positions minute par minute, achats, combats, objectifs). Ils ne montrent pas ses mécaniques : pour ça, regarde ses parties aux minutes indiquées.</p>`;
+}
+
 function closeProfile() {
   $('#drawer').classList.remove('open'); $('#scrim').classList.remove('open');
   document.body.style.overflow = '';
