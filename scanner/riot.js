@@ -64,7 +64,10 @@ export class RiotClient {
         continue;
       }
       this.requests++;
-      if (res.ok) return res.json();
+      if (res.ok) {
+        // Réponse parfois tronquée par le réseau : on réessaie au lieu de planter tout le scan
+        try { return await res.json(); } catch { await sleep(1000 * (attempt + 1)); continue; }
+      }
       if (res.status === 404) return null;
       if (res.status === 401 || res.status === 403) {
         throw new FatalApiError(`Clé API refusée (${res.status}) : clé invalide ou expirée.`);

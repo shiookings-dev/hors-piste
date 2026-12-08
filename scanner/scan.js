@@ -163,7 +163,12 @@ async function main() {
       while (i < todo.length && !timeUp) {
         const e = todo[i++];
         try { await scanPlayer(regionKey, e); done++; }
-        catch (err) { if (err instanceof TimeUp || timeUp) { timeUp = true; return; } throw err; }
+        catch (err) {
+          if (err instanceof TimeUp || timeUp) { timeUp = true; return; }
+          if (err instanceof FatalApiError) throw err;
+          // Erreur inattendue sur un joueur : on la note et on passe au suivant
+          console.warn(`[${region.label}] joueur ignoré (${err.message})`);
+        }
         if (done % 100 === 0) console.log(`[${region.label}] ${done}/${todo.length}`);
       }
     };
@@ -176,7 +181,7 @@ async function main() {
     await Promise.all(cfg.regions.map(r => scanRegion(r).catch(err => {
       if (err instanceof TimeUp) { timeUp = true; return; }
       if (err instanceof FatalApiError) { fatal = err; timeUp = true; return; }
-      throw err;
+      console.error(`[${r}] scan interrompu :`, err); // on garde ce qui a été trouvé et on publie quand même
     })));
   } finally {
     clearInterval(saving);
