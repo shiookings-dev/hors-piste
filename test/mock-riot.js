@@ -49,6 +49,64 @@ const RUNES = [
 ];
 
 const SKILLS = 'QWEQQRQEQERRWEEWWW';
+// Petits objets (achats de départ / premier retour) et bottes, pour la chronologie
+const SMALL = {
+  1055: { name: 'Lame de Doran', gold: { purchasable: true, total: 450 }, tags: [], into: ['x'] },
+  2003: { name: 'Potion de soin', gold: { purchasable: true, total: 50 }, tags: ['Consumable'] },
+  1036: { name: 'Épée longue', gold: { purchasable: true, total: 350 }, tags: [], into: ['x'] },
+  1037: { name: 'Pioche', gold: { purchasable: true, total: 875 }, tags: [], into: ['x'] },
+  1001: { name: 'Bottes', gold: { purchasable: true, total: 300 }, tags: ['Boots'], into: ['3047'] },
+  3047: { name: 'Coques en acier renforcé', gold: { purchasable: true, total: 1200 }, tags: ['Boots'], from: ['1001'] },
+};
+const LANE_POS = { TOP: [[1500, 9000], [3000, 12500], [5500, 13500]], MIDDLE: [[6500, 6500], [7500, 7500], [8200, 8200]],
+  BOTTOM: [[9000, 1500], [12500, 3000], [13500, 5500]], UTILITY: [[9500, 1500], [12000, 2500], [13500, 5000]],
+  JUNGLE: [[4000, 7000], [7000, 4000], [10000, 8000], [5000, 10000]] };
+const RIVER = [[4800, 9800], [9800, 4800], [6200, 8800]];
+// Chronologie simulée : positions chaque minute, achats, combats, objectifs, balises
+function timeline(id) {
+  const mt = matches[id]; if (!mt) return null;
+  const P = mt.info.participants;
+  const prof = players[P[0].puuid]?.profile;
+  const roamy = prof?.name === 'ArachnéeTop' || prof?.champ === 'Belveth';
+  const mins = Math.floor(mt.info.gameDuration / 60);
+  const frames = [];
+  const gold = P.map(() => 500), cs = P.map(() => 0), xp = P.map(() => 0);
+  for (let m = 0; m <= mins; m++) {
+    const events = [];
+    const participantFrames = {};
+    P.forEach((p, i) => {
+      if (m > 1) { gold[i] += 330 + Math.floor(rnd() * 120) + (i === 0 && prof ? 40 : 0); cs[i] += 7 + Math.floor(rnd() * 3); xp[i] += 380 + Math.floor(rnd() * 60); }
+      let [x, y] = pick(LANE_POS[p.teamPosition] || LANE_POS.MIDDLE);
+      if (i === 0 && m >= 3 && m <= 14 && roamy && rnd() < 0.35) [x, y] = pick(RIVER);
+      if (i === 0 && m >= 20 && rnd() < (roamy ? 0.7 : 0.3)) [x, y] = pick([...LANE_POS.TOP, ...LANE_POS.BOTTOM]);
+      participantFrames[i + 1] = { participantId: i + 1, position: { x: x + Math.floor(rnd() * 400), y: y + Math.floor(rnd() * 400) },
+        totalGold: gold[i], minionsKilled: cs[i], jungleMinionsKilled: 0, xp: xp[i], level: Math.min(18, 1 + Math.floor(m / 1.6)) };
+    });
+    const T = s => m * 60000 + s * 1000;
+    if (m === 0) {
+      events.push({ type: 'ITEM_PURCHASED', participantId: 1, itemId: 1055, timestamp: 12000 }, { type: 'ITEM_PURCHASED', participantId: 1, itemId: 2003, timestamp: 13000 });
+      [...SKILLS].forEach((c, k) => events.push({ type: 'SKILL_LEVEL_UP', participantId: 1, skillSlot: 'QWER'.indexOf(c) + 1, levelUpType: 'NORMAL', timestamp: k * 90000 }));
+    }
+    const back = roamy ? 4 : 5;
+    if (m === back) events.push({ type: 'ITEM_PURCHASED', participantId: 1, itemId: 1037, timestamp: T(32) }, { type: 'ITEM_PURCHASED', participantId: 1, itemId: 1001, timestamp: T(35) });
+    if (m === 8) events.push({ type: 'ITEM_PURCHASED', participantId: 1, itemId: 3047, timestamp: T(10) });
+    const it = (P[0].item0 ? [P[0].item0, P[0].item1, P[0].item2] : []).filter(Boolean);
+    [[11, 0], [17, 1], [23, 2]].forEach(([mm, k]) => { if (m === mm && it[k]) events.push({ type: 'ITEM_PURCHASED', participantId: 1, itemId: it[k], timestamp: T(20) }); });
+    if (m === 6) events.push({ type: 'ELITE_MONSTER_KILL', monsterType: 'HORDE', killerId: rnd() < 0.5 ? 2 : 7, assistingParticipantIds: roamy ? [1] : [], timestamp: T(5) });
+    if (m === 9 || m === 15) events.push({ type: 'ELITE_MONSTER_KILL', monsterType: 'DRAGON', killerId: rnd() < 0.6 ? 2 : 7, assistingParticipantIds: rnd() < 0.4 ? [1] : [], timestamp: T(5) });
+    if (m >= 5 && m <= 13 && rnd() < 0.25) events.push({ type: 'TURRET_PLATE_DESTROYED', killerId: 1, timestamp: T(15) });
+    if (rnd() < 0.5) events.push({ type: 'WARD_PLACED', creatorId: 1, wardType: 'YELLOW_TRINKET', timestamp: T(30) });
+    if (m >= 3 && rnd() < 0.18) {
+      const pos = participantFrames[1].position;
+      events.push(rnd() < 0.55
+        ? { type: 'CHAMPION_KILL', killerId: 1, victimId: 6, assistingParticipantIds: rnd() < 0.5 ? [] : [2], position: pos, timestamp: T(40) }
+        : { type: 'CHAMPION_KILL', killerId: 6, victimId: 1, assistingParticipantIds: rnd() < 0.5 ? [] : [7], position: pos, timestamp: T(40) });
+    }
+    if (rnd() < 0.2) events.push({ type: 'CHAMPION_KILL', killerId: 3, victimId: 8, assistingParticipantIds: [], position: { x: 7000, y: 7000 }, timestamp: T(50) });
+    frames.push({ timestamp: m * 60000, participantFrames, events });
+  }
+  return { metadata: { participants: P.map(p => p.puuid) }, info: { frames } };
+}
 const ITEMS = { '3100': 'Fléau de liche', '4645': 'Ombreflamme', '3157': 'Sablier de Zhonya',
   '3071': 'Couperet noir', '3053': 'Force de Sterak', '6333': 'Danse de la mort',
   '6655': 'Compagnon de Luden', '3031': "Lame d'infini", '3094': 'Canon ultrarapide',
@@ -119,18 +177,15 @@ const routes = [
   [/^\/dd\/cdn\/[^/]+\/data\/[^/]+\/champion\.json$/, () => ({ data: Object.fromEntries(
     Object.keys(CHAMPS).map(c => [c, { id: c, key: String({ Elise: 60, Garen: 86, Ahri: 103, Jinx: 222, Thresh: 412, Lux: 99, Belveth: 200, Nidalee: 76, Fiora: 114, Caitlyn: 51 }[c]), name: c === 'Belveth' ? "Bel'Veth" : c }])) })],
   [/^\/dd\/cdn\/[^/]+\/data\/[^/]+\/item\.json$/, () => ({ data: Object.fromEntries(
-    Object.entries(ITEMS).map(([id, name]) => [id, { name, maps: { 11: true }, gold: { purchasable: true, total: 3000 }, tags: [] }])) })],
+    Object.entries({ ...ITEMS, ...SMALL }).map(([id, v]) => [id, typeof v === 'string'
+      ? { name: v, maps: { 11: true }, gold: { purchasable: true, total: 3000 }, tags: [] }
+      : { maps: { 11: true }, ...v }])) })],
   [/^\/dd\/cdn\/[^/]+\/data\/[^/]+\/runesReforged\.json$/, () => RUNES],
   [/^\/dd\/cdn\/[^/]+\/data\/[^/]+\/summoner\.json$/, () => ({ data: {
     SummonerFlash: { key: '4', name: 'Saut éclair', image: { full: 'SummonerFlash.png' } },
     SummonerTeleport: { key: '12', name: 'Téléportation', image: { full: 'SummonerTeleport.png' } },
     SummonerDot: { key: '14', name: 'Embrasement', image: { full: 'SummonerDot.png' } } } })],
-  [/^\/riot\/\w+\/lol\/match\/v5\/matches\/(\w+)\/timeline$/, (m) => {
-    const mt = matches[m[1]]; if (!mt) return null;
-    const pids = mt.info.participants.map(p => p.puuid);
-    return { metadata: { participants: pids }, info: { frames: [{ events:
-      [...SKILLS].map(c => ({ type: 'SKILL_LEVEL_UP', participantId: 1, skillSlot: 'QWER'.indexOf(c) + 1, levelUpType: 'NORMAL' })) }] } };
-  }],
+  [/^\/riot\/\w+\/lol\/match\/v5\/matches\/(\w+)\/timeline$/, (m) => timeline(m[1])],
   [/^\/meraki$/, () => Object.fromEntries(Object.entries(CHAMPS).map(([c, v]) => [c, { key: c, positions: [v.role === 'UTILITY' ? 'SUPPORT' : v.role] }]))],
   [/^\/riot\/([a-z0-9]+)\/lol\/league\/v4\/(\w+)leagues\/by-queue\/RANKED_SOLO_5x5$/, (m) => {
     const tier = { challenger: 'CHALLENGER', grandmaster: 'GRANDMASTER', master: 'MASTER' }[m[2]];
