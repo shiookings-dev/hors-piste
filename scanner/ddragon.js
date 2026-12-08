@@ -22,8 +22,14 @@ export async function loadStatic(lang) {
   const spells = {};
   for (const sp of Object.values(summs.data)) spells[sp.key] = { name: sp.name, image: sp.image?.full };
 
-  const itemNames = {};
-  for (const [id, it] of Object.entries(items.data)) itemNames[id] = it.name;
+  const itemNames = {}, itemGold = {}, boots = {};
+  for (const [id, it] of Object.entries(items.data)) {
+    itemNames[id] = it.name;
+    itemGold[id] = it.gold?.total || 0;
+    // Bottes de niveau 2 (achetées après les Bottes simples)
+    if ((it.tags || []).includes('Boots') && it.maps?.['11'] && it.gold?.purchasable && (it.gold.total || 0) >= 700 &&
+      (it.from || []).length) boots[id] = true;
+  }
 
   const champions = {};
   for (const c of Object.values(champs.data)) champions[c.id] = { name: c.name, key: c.key };
@@ -60,5 +66,5 @@ export async function loadStatic(lang) {
     console.warn('Postes Meraki indisponibles (facultatif) :', e.message);
   }
 
-  return { version, champions, legendary, keystones, positions, runes: allRunes, trees, spells, itemNames };
+  return { version, champions, legendary, keystones, positions, runes: allRunes, trees, spells, itemNames, itemGold, boots };
 }

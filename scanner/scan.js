@@ -6,7 +6,8 @@ import path from 'node:path';
 import { CONFIG, REGIONS } from './config.js';
 import { RiotClient, TimeUp, FatalApiError } from './riot.js';
 import { loadStatic } from './ddragon.js';
-import { championStats, evaluatePlayer, offRoleGames } from './analyze.js';
+import { championStats, evaluatePlayer, offRoleGames, P } from './analyze.js';
+import { summarizeTimeline, styleProfile } from './style.js';
 
 const DAY = 86400000;
 const TIER_PATH = {
@@ -30,11 +31,14 @@ async function main() {
   const playersFile = path.join(cfg.stateDir, 'players.json');
   const matchesFile = path.join(cfg.stateDir, 'matches.json');
   const skillsFile = path.join(cfg.stateDir, 'skills.json');
+  const tlsFile = path.join(cfg.stateDir, 'timelines.json');
   const players = readJson(playersFile, {});   // puuid → { region, checkedAt, matchIds, otp }
   const matches = readJson(matchesFile, {});   // matchId → partie compacte
   const skills = readJson(skillsFile, {});     // "matchId:puuid" → "QWEQQRQ…"
+  const tls = readJson(tlsFile, {});           // "matchId:puuid" → résumé de style de la partie
   const save = () => {
     writeJson(playersFile, players); writeJson(matchesFile, matches); writeJson(skillsFile, skills);
+    writeJson(tlsFile, tls);
   };
 
   console.log('Chargement des données du jeu…');
@@ -81,23 +85,21 @@ async function main() {
     };
   }
 
-  // Montée des sorts (Q/W/E/R) d'un joueur dans une partie : 1 requête « timeline »
-  async function fetchSkills(region, id, puuid) {
+  // Chronologie d'une partie (1 requête) : montée des sorts + résumé du style de jeu
+  async function fetchTimeline(region, id, puuid) {
     const k = `${id}:${puuid}`;
-    if (skills[k] !== undefined) return;
+    if (tls[k] !== undefined) return;
     const tl = await riot.get(region.regional, `/lol/match/v5/matches/${id}/timeline`);
-    if (!tl?.info) { skills[k] = ''; return; }
-    const pid = (tl.metadata?.participants || []).indexOf(puuid) + 1 ||
-      (tl.info.participants || []).find(p => p.puuid === puuid)?.participantId;
-    let seq = '';
-    for (const f of tl.info.frames || []) {
-      for (const e of f.events || []) {
-        if (e.type === 'SKILL_LEVEL_UP' && e.participantId === pid && e.levelUpType !== 'EVOLVE') {
-          seq += 'QWER'[e.skillSlot - 1] || '';
-        }
-      }
-    }
-    skills[k] = seq;
+    const m = matches[id];
+    if (!tl?.info || !m) { tls[k] = null; return; }
+    const idx = m.p.findIndex(r => r[P.puuid] === puuid);
+    const row = m.p[idx];
+    const opp = m.p.findIndex(o => o[P.team] !== row[P.team] && o[P.pos] && o[P.pos] === row[P.pos]);
+    const sum = summarizeTimeline(tl, { pid: idx + 1, oid: opp >= 0 ? opp + 1 : null, role: row[P.pos],
+      team: row[P.team], win: row[P.win] }, statics);
+    if (sum) { sum.t = m.t; sum.id = id; sum.vs = opp >= 0 ? m.p[opp][P.champ] : null; }
+    tls[k] = sum;
+    skills[k] = sum?.seq || '';
   }
 
   async function scanPlayer(regionKey, entry) {
@@ -126,7 +128,7 @@ async function main() {
     const [champ, n] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0] || [];
     if (champ && n / Math.max(mine.length, 1) >= cfg.otpShare) {
       for (const { id } of mine.filter(x => x.row[1] === champ).slice(0, cfg.timelines)) {
-        await fetchSkills(region, id, entry.puuid);
+        await fetchTimeline(region, id, entry.puuid);
       }
     }
     players[entry.puuid] = { region: regionKey, checkedAt: now, matchIds: keep };
@@ -184,6 +186,7 @@ async function main() {
   // --- Analyse ---
   const stats = championStats(matches, statics.legendary);
   const out = [];
+  const puuidOf = new Map(); // joueur publié → puuid (le puuid n'est pas publié sur le site)
   for (const [regionKey, entries] of Object.entries(ladders)) {
     for (const e of entries) {
       const p = players[e.puuid];
@@ -194,6 +197,7 @@ async function main() {
       p.firstSeen ||= p.checkedAt || Date.now(); // première détection comme OTP
       out.push({ region: regionKey, tier: e.tier, lp: e.lp, wins: e.wins, losses: e.losses,
         checkedAt: p.checkedAt, firstSeen: p.firstSeen, ...res });
+      puuidOf.set(out[out.length - 1], e.puuid);
     }
   }
 
@@ -204,6 +208,7 @@ async function main() {
     if ((m.t < cutoff || !isFresh(m)) && !used.has(id)) delete matches[id];
   }
   for (const k of Object.keys(skills)) if (!matches[k.split(':')[0]]) delete skills[k];
+  for (const k of Object.keys(tls)) if (!matches[k.split(':')[0]]) delete tls[k];
   save();
 
   const usedChamps = new Set(out.map(p => p.champion));
@@ -271,6 +276,18 @@ async function main() {
     items: pick(statics.itemNames, oItems), runes: pick(statics.runes, oRunes), spells: pick(statics.spells, oSpells),
     combos,
   });
+  // --- Style de jeu (fichier séparé, chargé seulement à l'ouverture d'un profil) ---
+  const styles = {};
+  for (const p of out) {
+    const puuid = puuidOf.get(p);
+    const games = (players[puuid]?.matchIds || []).map(id => tls[`${id}:${puuid}`])
+      .filter(x => x && matches[x.id]?.p.find(r => r[P.puuid] === puuid)?.[P.champ] === p.champion);
+    const prof = styleProfile(games, p.role);
+    if (prof) styles[`${p.region}:${p.name}#${p.tag}`] = prof;
+  }
+  writeJson(cfg.stylesFile, { generatedAt: Date.now(), styles });
+  console.log(`Style de jeu : ${Object.keys(styles).length} profils.`);
+
   console.log(`Matchups hors poste : ${combos.length} combinaisons, ${combos.reduce((n, c) => n + c.total, 0)} parties.`);
 
   const mins = ((Date.now() - started) / 60000).toFixed(1);
